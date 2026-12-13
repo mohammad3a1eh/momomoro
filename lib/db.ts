@@ -52,6 +52,46 @@ CREATE TABLE IF NOT EXISTS active_timers (
 );
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT TRUE;
+
+-- گروه‌ها (فقط افزودنی؛ هیچ جدول یا ستون موجودی تغییر یا حذف نمی‌شود)
+CREATE TABLE IF NOT EXISTS focus_groups (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  invite_code TEXT NOT NULL UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS focus_group_members (
+  group_id INTEGER NOT NULL REFERENCES focus_groups(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (group_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS focus_group_members_user_idx ON focus_group_members(user_id);
+
+CREATE TABLE IF NOT EXISTS focus_group_tasks (
+  id SERIAL PRIMARY KEY,
+  group_id INTEGER NOT NULL REFERENCES focus_groups(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  archived_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS focus_group_tasks_group_idx ON focus_group_tasks(group_id);
+
+-- توضیح و اطلاعات گروه روی نشست‌ها (snapshot؛ با حذف گروه هم در پروفایل می‌ماند)
+ALTER TABLE focus_sessions ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE focus_sessions ADD COLUMN IF NOT EXISTS group_id INTEGER;
+ALTER TABLE focus_sessions ADD COLUMN IF NOT EXISTS group_name TEXT;
+ALTER TABLE focus_sessions ADD COLUMN IF NOT EXISTS group_task_id INTEGER;
+ALTER TABLE focus_sessions ADD COLUMN IF NOT EXISTS group_task_title TEXT;
+
+ALTER TABLE active_timers ADD COLUMN IF NOT EXISTS note TEXT;
+ALTER TABLE active_timers ADD COLUMN IF NOT EXISTS group_id INTEGER;
+ALTER TABLE active_timers ADD COLUMN IF NOT EXISTS group_name TEXT;
+ALTER TABLE active_timers ADD COLUMN IF NOT EXISTS group_task_id INTEGER;
+ALTER TABLE active_timers ADD COLUMN IF NOT EXISTS group_task_title TEXT;
 `
 
 const g = globalThis as unknown as {

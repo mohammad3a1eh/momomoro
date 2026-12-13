@@ -1,10 +1,13 @@
 import { query, queryOne } from "@/lib/db"
+import { memberGroupIds } from "@/lib/groups"
 import { fa } from "@/lib/format"
 import { dayKey, dayLabelFull, dayLabelShort, shiftDay } from "@/lib/time"
 import type { LiveItem, ProfileTotals, SessionItem, DayPoint, TimerMode } from "@/lib/timer-types"
 
 export const PRIVATE_TITLE = "تسک خصوصی"
 export const NO_TASK_TITLE = "بدون تسک"
+/** برای کسانی که عضو همان گروه نیستند، اسم تسک گروهی دیده نمی‌شود */
+export const GROUP_TASK_TITLE = "تسک گروهی"
 
 export async function getTodayStats(userId: number, tz: string) {
   const row = await queryOne<{ count: number; seconds: number }>(
@@ -28,12 +31,16 @@ export async function getLiveTimers(
     duration_sec: number
     title: string | null
     is_private: boolean | null
+    group_id: number | null
+    group_name: string | null
+    group_task_title: string | null
     run_started_ms: number | null
     elapsed_before_ms: number
     now_ms: number
     is_public: boolean
   }>(
     `SELECT u.id AS user_id, u.username, u.is_public, a.mode, a.duration_sec, t.title, t.is_private,
+            a.group_id, a.group_name, a.group_task_title,
             (extract(epoch from a.run_started_at) * 1000)::float8 AS run_started_ms,
             a.elapsed_before_ms::float8 AS elapsed_before_ms,
             (extract(epoch from now()) * 1000)::float8 AS now_ms
@@ -48,6 +55,8 @@ export async function getLiveTimers(
       LIMIT 200`,
     [onlyUsername ?? null]
   )
+  const viewerGroups = await memberGroupIds(viewerId)
+
   const items: LiveItem[] = rows.map((r) => {
     const own = viewerId != null && viewerId === r.user_id
 
@@ -57,6 +66,7 @@ export async function getLiveTimers(
         username: randomChars(8),
         mode: "focus",
         title: randomChars(12),
+        groupName: null,
         isPrivate: false,
         durationSec: 0,
         elapsedBeforeMs: 0,
@@ -66,16 +76,24 @@ export async function getLiveTimers(
     }
 
     let title: string
+    let groupName: string | null = null
     if (r.mode !== "focus") title = "استراحت"
-    else if (r.title == null) title = NO_TASK_TITLE
+    else if (r.group_id != null) {
+      if (own || viewerGroups.has(r.group_id)) {
+        title = r.group_task_title ?? GROUP_TASK_TITLE
+        groupName = r.group_name
+      } else title = GROUP_TASK_TITLE
+    } else if (r.title == null) title = NO_TASK_TITLE
     else if (r.is_private && !own) title = PRIVATE_TITLE
     else title = r.title
+
     return {
       hidden: false,
       clock: null,
       username: r.username,
       mode: r.mode as TimerMode,
       title,
+      groupName,
       isPrivate: r.mode === "focus" && r.title != null && !!r.is_private,
       durationSec: r.duration_sec,
       elapsedBeforeMs: r.elapsed_before_ms,
@@ -91,6 +109,7 @@ export async function getProfileData(
   viewerId: number | null
 ): Promise<{ days: DayPoint[]; sessions: SessionItem[]; totals: ProfileTotals }> {
   const own = viewerId === profileUserId
+  const viewerGroups = await memberGroupIds(viewerId)
 
   const rows = await query<{
     id: number
@@ -100,12 +119,17 @@ export async function getProfileData(
     seconds: number
     title: string | null
     is_private: boolean | null
+    note: string | null
+    group_id: number | null
+    group_name: string | null
+    group_task_title: string | null
   }>(
     `SELECT fs.id,
             to_char(fs.started_at AT TIME ZONE $2, 'YYYY-MM-DD') AS day,
             to_char(fs.started_at AT TIME ZONE $2, 'HH24:MI') AS start,
             to_char((fs.started_at + fs.seconds * interval '1 second') AT TIME ZONE $2, 'HH24:MI') AS "end",
-            fs.seconds, t.title, t.is_private
+            fs.seconds, t.title, t.is_private, fs.note,
+            fs.group_id, fs.group_name, fs.group_task_title
        FROM focus_sessions fs
        LEFT JOIN tasks t ON t.id = fs.task_id
       WHERE fs.user_id = $1 AND fs.started_at >= now() - interval '102 days'
@@ -127,10 +151,18 @@ export async function getProfileData(
   for (const r of rows) {
     if (r.day < first || r.day > today) continue
     secondsByDay.set(r.day, (secondsByDay.get(r.day) ?? 0) + r.seconds)
+
     let title: string
-    if (r.title == null) title = NO_TASK_TITLE
+    let groupName: string | null = null
+    if (r.group_id != null) {
+      if (own || viewerGroups.has(r.group_id)) {
+        title = r.group_task_title ?? GROUP_TASK_TITLE
+        groupName = r.group_name
+      } else title = GROUP_TASK_TITLE
+    } else if (r.title == null) title = NO_TASK_TITLE
     else if (r.is_private && !own) title = PRIVATE_TITLE
     else title = r.title
+
     sessions.push({
       id: r.id,
       day: r.day,
@@ -139,6 +171,8 @@ export async function getProfileData(
       minutes: Math.max(1, Math.round(r.seconds / 60)),
       title,
       isPrivate: r.title != null && !!r.is_private,
+      groupName,
+      note: own ? r.note : null,
     })
   }
 

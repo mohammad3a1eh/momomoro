@@ -66,6 +66,7 @@ export function LiveList({ items, serverNow }: { items: LiveItem[]; serverNow: n
                 {it.isPrivate && <Lock className="size-3.5 text-primary" />}
                 {!isFocus && <Coffee className="size-3.5" />}
                 {it.title}
+                {it.groupName ? ` · گروه: ${it.groupName}` : ""}
               </ItemDescription>
             </ItemContent>
             <div className="flex flex-col items-end gap-1">

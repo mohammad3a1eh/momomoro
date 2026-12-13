@@ -16,11 +16,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Field, FieldLabel } from "@/components/ui/field"
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
+import { Input } from "@/components/ui/input"
+import { NativeSelect, NativeSelectOption, NativeSelectOptGroup } from "@/components/ui/native-select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { notify, playChime, primeAudio, requestNotifyPermission } from "@/lib/client-effects"
 import { fa, formatClock, formatDuration } from "@/lib/format"
 import type { TimerMode, TimerResult, TimerState } from "@/lib/timer-types"
+import type { GroupWithTasks } from "@/lib/groups"
 
 type TaskLite = { id: number; title: string; isPrivate: boolean }
 
@@ -28,6 +30,7 @@ type Props = {
   durations: { focus: number; short: number; long: number }
   longEvery: number
   tasks: TaskLite[]
+  groups: GroupWithTasks[]
   initialTimer: TimerState | null
   serverNow: number
   todayCount: number
@@ -44,14 +47,20 @@ const RADIUS = 45
 const CIRC = 2 * Math.PI * RADIUS
 
 export function TimerPanel(props: Props) {
-  const { durations, longEvery, tasks, todayCount, todaySeconds } = props
+  const { durations, longEvery, tasks, groups, todayCount, todaySeconds } = props
   const router = useRouter()
 
   const [timer, setTimer] = useState<TimerState | null>(props.initialTimer)
   const [mode, setMode] = useState<TimerMode>(props.initialTimer?.mode ?? "focus")
-  const [taskId, setTaskId] = useState<string>(
-    props.initialTimer?.taskId != null ? String(props.initialTimer.taskId) : ""
+  // کلید انتخاب: "t:ID" تسک شخصی، "g:ID" تسک گروهی، "" بدون تسک
+  const [taskKey, setTaskKey] = useState<string>(
+    props.initialTimer?.groupTaskId != null
+      ? `g:${props.initialTimer.groupTaskId}`
+      : props.initialTimer?.taskId != null
+        ? `t:${props.initialTimer.taskId}`
+        : ""
   )
+  const [note, setNote] = useState<string>(props.initialTimer?.note ?? "")
   const [now, setNow] = useState(props.serverNow)
   const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
@@ -164,7 +173,7 @@ export function TimerPanel(props: Props) {
   const onStart = () => {
     primeAudio()
     requestNotifyPermission()
-    run(() => startTimerAction(mode, mode === "focus" && taskId ? Number(taskId) : null))
+    run(() => startTimerAction(mode, mode === "focus" ? taskKey : "", mode === "focus" ? note : ""))
   }
 
   const strokeClass = activeMode === "focus" ? "stroke-primary" : "stroke-foreground"
@@ -217,19 +226,44 @@ export function TimerPanel(props: Props) {
             <FieldLabel htmlFor="task">تسک</FieldLabel>
             <NativeSelect
               className="w-full"
-              value={taskId}
+              value={taskKey}
               disabled={!!timer}
-              onChange={(e) => setTaskId(e.target.value)}
+              onChange={(e) => setTaskKey(e.target.value)}
               id="task"
             >
               <NativeSelectOption value="">بدون تسک</NativeSelectOption>
               {tasks.map((t) => (
-                <NativeSelectOption key={t.id} value={String(t.id)}>
+                <NativeSelectOption key={t.id} value={`t:${t.id}`}>
                   {t.title}
                   {t.isPrivate ? " (خصوصی)" : ""}
                 </NativeSelectOption>
               ))}
+              {groups
+                .filter((g) => g.tasks.length > 0)
+                .map((g) => (
+                  <NativeSelectOptGroup key={g.id} label={`گروه: ${g.name}`}>
+                    {g.tasks.map((t) => (
+                      <NativeSelectOption key={`g${t.id}`} value={`g:${t.id}`}>
+                        {t.title}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelectOptGroup>
+                ))}
             </NativeSelect>
+          </Field>
+        )}
+
+        {activeMode === "focus" && (
+          <Field className="max-w-sm">
+            <FieldLabel htmlFor="note">توضیح (فقط خودت می‌بینی)</FieldLabel>
+            <Input
+              id="note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              disabled={!!timer}
+              maxLength={300}
+              placeholder="مثلاً: این بخش برای ساختار سایت بود"
+            />
           </Field>
         )}
 

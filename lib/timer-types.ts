@@ -3,6 +3,9 @@ export type TimerMode = "focus" | "short" | "long"
 export type TimerState = {
   mode: TimerMode
   taskId: number | null
+  groupTaskId: number | null
+  /** توضیح نشست؛ فقط برای صاحبش نمایش داده می‌شود */
+  note: string | null
   durationSec: number
   /** میلی‌ثانیه‌ی زمان طی‌شده قبل از آخرین مکث */
   elapsedBeforeMs: number
@@ -22,6 +25,7 @@ export type LiveItem = {
   username: string
   mode: TimerMode
   title: string
+  groupName: string | null
   isPrivate: boolean
   durationSec: number
   elapsedBeforeMs: number
@@ -45,6 +49,9 @@ export type SessionItem = {
   minutes: number
   title: string
   isPrivate: boolean
+  groupName: string | null
+  /** فقط برای صاحب نشست مقدار دارد */
+  note: string | null
 }
 
 export type ProfileTotals = {

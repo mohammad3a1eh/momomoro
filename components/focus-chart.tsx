@@ -114,9 +114,15 @@ export function FocusChart({ days, sessions }: { days: DayPoint[]; sessions: Ses
                       {s.isPrivate && <Lock className="size-3.5 text-primary" />}
                       {s.title}
                     </ItemTitle>
+                    {s.groupName && (
+                      <span className="text-xs text-muted-foreground">گروه: {s.groupName}</span>
+                    )}
                     <span className="text-xs text-muted-foreground">
                       {s.start} تا {s.end}
                     </span>
+                    {s.note && (
+                      <span className="whitespace-pre-wrap text-xs text-foreground/80">{s.note}</span>
+                    )}
                   </ItemContent>
                   <Badge variant="destructive">
                     {formatDuration(s.minutes * 60)}

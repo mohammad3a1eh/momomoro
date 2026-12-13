@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { Coffee, Flame, Settings, Timer } from "lucide-react"
+import { Coffee, FileText, Flame, Settings, Timer } from "lucide-react"
 
 import { FocusChart } from "@/components/focus-chart"
 import { PageShell } from "@/components/page-shell"
@@ -77,9 +77,15 @@ export default async function ProfilePage({ params }: Params) {
               </span>
             </div>
             {own && (
-              <Link href="/settings" className={buttonVariants({ variant: "outline", size: "icon" })} aria-label="تنظیمات">
-                <Settings />
-              </Link>
+              <div className="flex items-center gap-2">
+                <Link href={`/u/${profile.username}/report`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <FileText />
+                  گزارش
+                </Link>
+                <Link href="/settings" className={buttonVariants({ variant: "outline", size: "icon" })} aria-label="تنظیمات">
+                  <Settings />
+                </Link>
+              </div>
             )}
           </div>
 

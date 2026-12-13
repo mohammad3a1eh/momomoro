@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LogIn, Settings, Timer, User, UserPlus, Users } from "lucide-react"
+import { LogIn, Settings, Timer, User, UserPlus, Users, UsersRound } from "lucide-react"
 
 import { buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
@@ -16,6 +16,7 @@ export function AppNav({ username }: { username: string | null }) {
     ? [
         { href: "/", label: "تایمر", icon: Timer },
         { href: "/live", label: "فعال‌ها", icon: Users },
+        { href: "/groups", label: "گروه‌ها", icon: UsersRound },
         { href: `/u/${username}`, label: "پروفایل", icon: User },
         { href: "/settings", label: "تنظیمات", icon: Settings },
       ]
@@ -25,7 +26,11 @@ export function AppNav({ username }: { username: string | null }) {
         { href: "/register", label: "ثبت‌نام", icon: UserPlus },
       ]
 
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href))
+  const isActive = (href: string) => {
+    if (href === "/") return pathname === "/"
+    if (href === "/groups") return pathname.startsWith("/groups") || pathname.startsWith("/g/")
+    return pathname.startsWith(href)
+  }
 
   return (
     <>

@@ -2,6 +2,7 @@ import type { Metadata } from "next"
 import { LogOut } from "lucide-react"
 
 import { logoutAction } from "@/app/actions/auth"
+import { GithubCard } from "@/components/github-card"
 import { InstallCard } from "@/components/install-button"
 import { PageShell } from "@/components/page-shell"
 import { SettingsForm } from "@/components/settings-form"
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
         isPublic={user.isPublic}
       />
       <InstallCard />
+      <GithubCard />
       <form action={logoutAction}>
         <Button type="submit" variant="outline" size="lg" className="w-full">
           <LogOut />
